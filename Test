@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>NZ Comms Web CAD</title>
+  <style>
+    /* Simple responsive UI */
+    :root{
+      --bg:#f3f4f6; --card:#fff; --muted:#6b7280; --accent:#0f172a;
+      --primary:#0369a1; --danger:#dc2626; --success:#16a34a;
+      font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;
+    }
+    html,body{height:100%;margin:0;background:var(--bg);color:var(--accent)}
+    .wrap{max-width:1100px;margin:28px auto;padding:20px;display:grid;grid-template-columns:320px 1fr;gap:20px}
+    .card{background:var(--card);border-radius:10px;padding:14px;box-shadow:0 6px 18px rgba(15,23,42,0.06)}
+    h1{margin:0 0 12px 0;font-size:20px}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input[type="text"],select,textarea{width:100%;padding:8px;border:1px solid #e6e9ee;border-radius:6px;font-size:14px}
+    button{border:0;padding:8px 10px;border-radius:8px;font-weight:600;cursor:pointer}
+    .row{display:flex;gap:8px}
+    .muted{color:var(--muted);font-size:13px}
+    .small{font-size:13px;padding:6px 8px}
+    .list{max-height:360px;overflow:auto;margin-top:10px}
+    .unit{display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:6px;border:1px solid #f0f2f5;margin-bottom:8px}
+    .badge{padding:6px 8px;border-radius:6px;font-weight:700;font-size:13px}
+    .status{background:#eff6ff;color:#0369a1}
+    .kcode{background:#f0fdf4;color:#166534}
+    .incident{background:#fff7ed;color:#92400e}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:8px;border-bottom:1px solid #f2f4f6;text-align:left}
+    .actions button{margin-left:6px}
+    .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    .footer-note{font-size:13px;color:var(--muted);margin-top:10px}
+    @media(max-width:900px){.wrap{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Left: Controls -->
+    <div class="card">
+      <h1>NZ Comms — CAD</h1>
+      <div class="muted" id="timeDisplay">Local time</div>
+
+      <hr style="margin:10px 0">
+
+      <form id="unitForm" onsubmit="return false;">
+        <label for="callsign">Callsign (e.g., ALPHA-1)</label>
+        <input id="callsign" placeholder="ALPHA-1" autocomplete="off" required>
+
+        <label for="statusSel">Status (NZ Status Codes)</label>
+        <select id="statusSel"></select>
+
+        <label for="kcodeSel">Result / K-code</label>
+        <select id="kcodeSel"></select>
+
+        <label for="incidentSel">Incident Code (optional)</label>
+        <select id="incidentSel"></select>
+
+        <div style="display:flex;margin-top:10px;gap:8px">
+          <button id="addBtn" style="flex:1;background:var(--primary);color:#fff">Add / Update Unit</button>
+          <button id="resetBtn" type="button" style="background:#fff;border:1px solid #e6e9ee">Reset</button>
+        </div>
+      </form>
+
+      <div style="margin-top:12px" class="controls">
+        <button id="exportBtn" class="small" style="background:#06b6d4;color:white">Export Logs (CSV)</button>
+        <button id="clearBtn" class="small" style="background:var(--danger);color:white">Clear Data</button>
+        <button id="sopBtn" class="small" style="background:#111827;color:white">SOP / Announcements</button>
+      </div>
+
+      <div style="margin-top:14px">
+        <label>Filter units / logs</label>
+        <input id="filterInput" placeholder="Search callsign, status, k-code...">
+      </div>
+
+      <div class="list" id="unitsList" style="margin-top:12px"></div>
+      <div class="footer-note">Tip: Click a unit's status to change it quickly. Logs are saved in your browser.</div>
+    </div>
+
+    <!-- Right: Logs / Incident Board -->
+    <div class="card">
+      <div class="topbar">
+        <div><strong>Incident Log</strong><div class="muted" style="font-size:13px">Recent status updates & incidents</div></div>
+        <div class="controls">
+          <button id="viewOnlyUnits" class="small">View Units</button>
+          <button id="viewAllLogs" class="small" style="background:#e6eef8">View All Logs</button>
+        </div>
+      </div>
+
+      <div style="margin-bottom:10px">
+        <table id="logTable">
+          <thead>
+            <tr><th>Time</th><th>Callsign</th><th>Status</th><th>K-code</th><th>Incident</th><th>Notes</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <hr>
+
+      <div style="display:flex;gap:12px;align-items:flex-start">
+        <div style="flex:1">
+          <h3 style="margin:0 0 8px 0">Quick SOP / Templates</h3>
+          <div style="background:#f8fafc;padding:10px;border-radius:8px">
+            <div class="muted">COMMS Online</div>
+            <div style="margin:6px 0">"Comms is 10-41 — online and active. Units confirm correct callsigns and statuses." </div>
+            <div class="muted">COMMS Offline</div>
+            <div style="margin:6px 0">"Comms is 10-42 — offline. Self-dispatch until further notice."</div>
+            <div class="muted" style="margin-top:8px">Pursuit log format</div>
+            <div style="margin-top:6px">Unit, In pursuit, Direction, Speed, Vehicle description, Reason, Traffic</div>
+          </div>
+        </div>
+
+        <div style="width:320px">
+          <h3 style="margin:0 0 8px 0">Quick Actions</h3>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <button id="announceOnline" class="small" style="background:#10b981;color:white">Announce Comms Online</button>
+            <button id="announceOffline" class="small" style="background:#f97316;color:white">Announce Comms Offline</button>
+            <button id="pursuitTemplate" class="small" style="background:#0ea5a4;color:white">Insert Pursuit Template</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal (SOP / edit) -->
+  <div id="modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.5);align-items:center;justify-content:center">
+    <div style="background:white;padding:18px;border-radius:8px;max-width:800px;width:94%">
+      <h2 style="margin:0 0 10px 0">SOP / Announcements (editable)</h2>
+      <textarea id="sopText" rows="8" style="width:100%;padding:8px;border:1px solid #e6e9ee;border-radius:6px"></textarea>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
+        <button id="saveSop" class="small" style="background:#10b981;color:white">Save</button>
+        <button id="closeModal" class="small" style="background:#fff;border:1px solid #e6e9ee">Close</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ====== Data sets (NZ codes) ======
+   These are based on the BlowOnThePie NZ national radio codes page you provided.
+   Edit or expand these inline as you like.
+*/
+const NZ_STATUS_CODES = [
+  { code: "10-0", meaning: "Off duty" },
+  { code: "10-1", meaning: "Broadcast to all units" },
+  { code: "10-2", meaning: "En-route to job" },
+  { code: "10-3", meaning: "Available" },
+  { code: "10-4", meaning: "Repeat your last message" },
+  { code: "10-6", meaning: "Change channel" },
+  { code: "10-7", meaning: "Arrived at job" },
+  { code: "10-8", meaning: "Busy but available" },
+  { code: "10-9", meaning: "Urgent Message" },
+  { code: "10-10", meaning: "Officer requires immediate assistance" }
+];
+
+const NZ_RESULT_CODES = [
+  { code: "K1", meaning: "No further police action required" },
+  { code: "K2", meaning: "Event held until later" },
+  { code: "K3", meaning: "No offence disclosed" },
+  { code: "K4", meaning: "Warning given (now in K6)" },
+  { code: "K5", meaning: "Police form submitted (now in K6)" },
+  { code: "K6", meaning: "Reported" },
+  { code: "K7", meaning: "Job left for expert" },
+  { code: "K8", meaning: "Job left for prime unit" },
+  { code: "K9", meaning: "Arrest made" }
+];
+
+const NZ_INCIDENT_CODES = [
+  { code: "1A", meaning: "Alarm Sounding" },
+  { code: "1D", meaning: "Domestic Dispute" },
+  { code: "1V", meaning: "Vehicle Collision" },
+  { code: "1S", meaning: "Sudden Death" },
+  { code: "1M", meaning: "Mental" },
+  { code: "1U", meaning: "Traffic Incident" },
+  { code: "1Z", meaning: "Other Incident" }
+];
+
+/* ====== Utilities and state ====== */
+const $ = id => document.getElementById(id);
+const formatTime = (d=new Date()) => d.toLocaleString();
+
+let state = {
+  units: [],   // {callsign, status, kcode, incident, notes, updatedAt}
+  logs: [],    // {time, callsign, status, kcode, incident, notes}
+  sop: ''
+};
+
+function saveState(){ localStorage.setItem('nz_cad', JSON.stringify(state)); }
+function loadState(){
+  try{
+    const raw = localStorage.getItem('nz_cad');
+    if(raw) state = JSON.parse(raw);
+  }catch(e){ console.error(e); }
+}
+
+/* ====== Init UI ====== */
+function populateSelect(selectEl, items, includeBlank=false){
+  selectEl.innerHTML = '';
+  if(includeBlank) selectEl.appendChild(optionEl('', '--'));
+  items.forEach(it=>{
+    const o = optionEl(it.code, it.code + ' — ' + it.meaning);
+    selectEl.appendChild(o);
+  });
+}
+function optionEl(v,t){ const o=document.createElement('option'); o.value=v; o.textContent=t; return o; }
+
+/* Render functions */
+function renderTime(){ $('timeDisplay').textContent = 'Local time — ' + formatTime(); }
+function renderUnits(){
+  const container = $('unitsList'); container.innerHTML = '';
+  state.units.forEach(u=>{
+    const div = document.createElement('div'); div.className='unit';
+    const left = document.createElement('div');
+    left.innerHTML = `<div style="font-weight:700">${u.callsign}</div><div class="muted" style="font-size:13px">${u.updatedAt}</div>`;
+    const right = document.createElement('div' );
+    // status button
+    const sbtn = document.createElement('button');
+    sbtn.className='badge status'; sbtn.textContent = u.status || '';
+    sbtn.title = (u.statusMeaning || '');
+    sbtn.onclick = ()=> cycleStatus(u.callsign);
+    // kcode button
+    const kbtn = document.createElement('button');
+    kbtn.className='badge kcode'; kbtn.textContent = u.kcode || '';
+    kbtn.style.marginLeft='8px';
+    kbtn.title = (u.kcodeMeaning || '');
+    kbtn.onclick = ()=> cycleK(u.callsign);
+    // incident
+    const ibtn = document.createElement('button');
+    ibtn.className='badge incident'; ibtn.textContent = u.incident || '';
+    ibtn.style.marginLeft='8px';
+    ibtn.title = (u.incidentMeaning || '');
+    ibtn.onclick = ()=> cycleIncident(u.callsign);
+
+    // actions
+    const rem = document.createElement('button');
+    rem.className='small'; rem.textContent='Remove'; rem.style.marginLeft='8px';
+    rem.onclick = ()=> removeUnit(u.callsign);
+    right.appendChild(sbtn); right.appendChild(kbtn); right.appendChild(ibtn); right.appendChild(rem);
+
+    div.appendChild(left); div.appendChild(right);
+    container.appendChild(div);
+  });
+}
+
+function renderLogs(filter=''){
+  const tbody = document.querySelector('#logTable tbody');
+  tbody.innerHTML = '';
+  let logs = state.logs.slice();
+  if(filter){
+    const f = filter.toLowerCase();
+    logs = logs.filter(l=> (l.callsign||'').toLowerCase().includes(f) || (l.status||'').toLowerCase().includes(f) || (l.kcode||'').toLowerCase().includes(f) || (l.incident||'').toLowerCase().includes(f) || (l.notes||'').toLowerCase().includes(f));
+  }
+  logs.forEach(l=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td style="white-space:nowrap">${l.time}</td>
+      <td>${l.callsign||''}</td>
+      <td>${l.status||''}</td>
+      <td>${l.kcode||''}</td>
+      <td>${l.incident||''}</td>
+      <td>${l.notes||''}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+/* ====== Actions ====== */
+function addOrUpdateFromForm(){
+  const callsign = $('callsign').value.trim().toUpperCase();
+  if(!callsign) return alert('Enter callsign');
+  const status = $('statusSel').value || '';
+  const kcode = $('kcodeSel').value || '';
+  const incident = $('incidentSel').value || '';
+  const now = formatTime();
+
+  const existing = state.units.find(u=>u.callsign===callsign);
+  const meaningStatus = (NZ_STATUS_CODES.find(s=>s.code===status)||{}).meaning || '';
+  const meaningK = (NZ_RESULT_CODES.find(k=>k.code===kcode)||{}).meaning || '';
+  const meaningI = (NZ_INCIDENT_CODES.find(i=>i.code===incident)||{}).meaning || '';
+
+  const unit = {callsign,status,kcode,incident,notes:'',updatedAt:now,
+                statusMeaning:meaningStatus, kcodeMeaning:meaningK, incidentMeaning:meaningI};
+  if(existing){
+    state.units = state.units.map(u=>u.callsign===callsign?unit:u);
+  } else {
+    state.units.unshift(unit);
+  }
+  state.logs.unshift({time:now,callsign,status,kcode,incident,notes:'Status update from CAD'});
+  saveState(); renderUnits(); renderLogs($('filterInput').value);
+  $('callsign').value='';
+}
+
+function removeUnit(callsign){
+  if(!confirm('Remove '+callsign+' from roster?')) return;
+  state.units = state.units.filter(u=>u.callsign!==callsign);
+  state.logs.unshift({time:formatTime(),callsign,status:'Removed',kcode:'',incident:'',notes:'Unit removed from roster'});
+  saveState(); renderUnits(); renderLogs($('filterInput').value);
+}
+
+function setUnitStatus(callsign, status){
+  const u = state.units.find(x=>x.callsign===callsign); if(!u) return;
+  u.status = status; u.statusMeaning = (NZ_STATUS_CODES.find(s=>s.code===status)||{}).meaning || '';
+  u.updatedAt = formatTime();
+  state.logs.unshift({time:u.updatedAt,callsign,status,kcode:u.kcode,incident:u.incident,notes:'Status manually changed'});
+  saveState(); renderUnits(); renderLogs($('filterInput').value);
+}
+
+function cycleStatus(callsign){
+  const idx = state.units.findIndex(u=>u.callsign===callsign); if(idx<0) return;
+  const cur = state.units[idx].status; let i = NZ_STATUS_CODES.findIndex(s=>s.code===cur);
+  i = (i+1) % NZ_STATUS_CODES.length;
+  setUnitStatus(callsign, NZ_STATUS_CODES[i].code);
+}
+function cycleK(callsign){
+  const idx = state.units.findIndex(u=>u.callsign===callsign); if(idx<0) return;
+  const cur = state.units[idx].kcode; let i = NZ_RESULT_CODES.findIndex(s=>s.code===cur);
+  i = (i+1) % NZ_RESULT_CODES.length;
+  state.units[idx].kcode = NZ_RESULT_CODES[i].code;
+  state.units[idx].kcodeMeaning = NZ_RESULT_CODES[i].meaning;
+  state.units[idx].updatedAt = formatTime();
+  state.logs.unshift({time:state.units[idx].updatedAt,callsign, status:state.units[idx].status, kcode:state.units[idx].kcode, incident:state.units[idx].incident, notes:'K-code updated'});
+  saveState(); renderUnits(); renderLogs($('filterInput').value);
+}
+function cycleIncident(callsign){
+  const idx = state.units.findIndex(u=>u.callsign===callsign); if(idx<0) return;
+  const cur = state.units[idx].incident; let i = NZ_INCIDENT_CODES.findIndex(s=>s.code===cur);
+  i = (i+1) % NZ_INCIDENT_CODES.length;
+  state.units[idx].incident = NZ_INCIDENT_CODES[i].code;
+  state.units[idx].incidentMeaning = NZ_INCIDENT_CODES[i].meaning;
+  state.units[idx].updatedAt = formatTime();
+  state.logs.unshift({time:state.units[idx].updatedAt,callsign, status:state.units[idx].status, kcode:state.units[idx].kcode, incident:state.units[idx].incident, notes:'Incident code updated'});
+  saveState(); renderUnits(); renderLogs($('filterInput').value);
+}
+
+/* Export CSV */
+function exportCSV(){
+  if(!state.logs.length) return alert('No logs to export.');
+  const header = ['Time','Callsign','Status','K-code','Incident','Notes'];
+  const rows = state.logs.map(r=>[r.time,r.callsign,r.status,r.kcode,r.incident,r.notes]);
+  const csv = [header,...rows].map(r=>r.map(c=>'\"'+String(c||'').replace(/\"/g,'\"\"')+'\"').join(',')).join('\\n');
+  const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='nz_cad_logs_'+(new Date()).toISOString().slice(0,10)+'.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ====== Wiring events ====== */
+document.addEventListener('DOMContentLoaded', ()=>{
+  // load
+  loadState();
+
+  // populate selects
+  populateSelect($('statusSel'), NZ_STATUS_CODES);
+  populateSelect($('kcodeSel'), NZ_RESULT_CODES, true);
+  populateSelect($('incidentSel'), NZ_INCIDENT_CODES, true);
+
+  // sop text
+  $('sopText').value = state.sop || 'Comms is 10-41 — online and active. Units confirm correct callsigns and statuses.';
+
+  // render
+  renderTime();
+  setInterval(renderTime, 1000*30);
+  renderUnits();
+  renderLogs();
+
+  // form actions
+  $('addBtn').addEventListener('click', addOrUpdateFromForm);
+  $('resetBtn').addEventListener('click', ()=>{ $('callsign').value=''; $('statusSel').selectedIndex=0; $('kcodeSel').selectedIndex=0; $('incidentSel').selectedIndex=0; });
+
+  $('filterInput').addEventListener('input', (e)=>{ renderLogs(e.target.value); });
+
+  $('exportBtn').addEventListener('click', exportCSV);
+  $('clearBtn').addEventListener('click', ()=>{
+    if(!confirm('Clear all CAD data (units & logs) from this browser?')) return;
+    state = {units:[], logs:[], sop: ''}; saveState(); renderUnits(); renderLogs();
+  });
+
+  // SOP modal
+  const modal = $('modal'); $('sopBtn').addEventListener('click', ()=>{ modal.style.display='flex'; });
+  $('closeModal').addEventListener('click', ()=>{ modal.style.display='none'; });
+  $('saveSop').addEventListener('click', ()=>{ state.sop = $('sopText').value; saveState(); alert('SOP saved locally.'); modal.style.display='none'; });
+
+  // Quick announcements
+  $('announceOnline').addEventListener('click', ()=>{ state.logs.unshift({time:formatTime(),callsign:'COMMS',status:'10-41',kcode:'',incident:'',notes:'Comms online announcement'}); saveState(); renderLogs(); });
+  $('announceOffline').addEventListener('click', ()=>{ state.logs.unshift({time:formatTime(),callsign:'COMMS',status:'10-42',kcode:'',incident:'',notes:'Comms offline announcement'}); saveState(); renderLogs(); });
+  $('pursuitTemplate').addEventListener('click', ()=>{ state.logs.unshift({time:formatTime(),callsign:'TEMPLATE',status:'Pursuit',kcode:'',incident:'',notes:'Unit, In pursuit, Direction, Speed, Vehicle description, Reason, Traffic conditions'}); saveState(); renderLogs(); });
+
+  $('viewOnlyUnits').addEventListener('click', ()=>{ renderLogs( $('filterInput').value || ''); });
+  $('viewAllLogs').addEventListener('click', ()=>{ $('filterInput').value=''; renderLogs(); });
+});
+
+/* Optional: expose functions for console use */
+window.CAD = {
+  state,
+  setUnitStatus,
+  addOrUpdateFromForm,
+  exportCSV,
+  removeUnit
+};
+</script>
+</body>
+</html>
